@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Kalkulator zarobków — uprawa zioła grzecha</title>
+  <style>
+    /* Minimalistyczny, matowy czarny z akcentem ciemnego fioletu */
+    :root{
+      --bg:#0b0b0b; /* matowa czerń */
+      --card:#0f0f12;
+      --accent:#39204a; /* ciemny fiolet */
+      --muted:#9a93a8;
+      --text:#e8e6ee;
+      --glass: rgba(255,255,255,0.02);
+    }
+
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background:linear-gradient(180deg,var(--bg) 0%, #070708 100%);
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:32px;
+    }
+
+    .container{
+      width:100%;
+      max-width:780px;
+      background:linear-gradient(180deg,var(--card), rgba(20,14,24,0.85));
+      border-radius:14px;
+      padding:28px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+      border:1px solid rgba(255,255,255,0.03);
+    }
+
+    header{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+    .logo{
+      width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,var(--accent), rgba(57,32,74,0.6));
+      display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--text);font-size:20px
+    }
+    h1{font-size:18px;margin:0}
+    p.lead{margin:0;color:var(--muted);font-size:13px}
+
+    form{display:grid;grid-template-columns:1fr 220px;gap:14px;align-items:end;margin-top:18px}
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+    input[type=number]{width:100%;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.03);background:var(--glass);color:var(--text);font-size:15px}
+    .btn{
+      appearance:none;border:0;padding:12px 16px;border-radius:10px;background:linear-gradient(180deg,var(--accent), #301735);color:var(--text);font-weight:600;cursor:pointer;box-shadow:0 6px 18px rgba(57,32,74,0.25)
+    }
+    .btn:active{transform:translateY(1px)}
+
+    .results{
+      margin-top:20px;display:grid;grid-template-columns:repeat(3,1fr);gap:12px
+    }
+    .card{
+      background:rgba(255,255,255,0.02);padding:14px;border-radius:10px;border:1px solid rgba(255,255,255,0.02);
+    }
+    .card .label{font-size:12px;color:var(--muted);margin-bottom:8px}
+    .card .value{font-size:18px;font-weight:700}
+
+    .foot{margin-top:16px;color:var(--muted);font-size:13px}
+
+    @media (max-width:700px){
+      form{grid-template-columns:1fr;}
+      .results{grid-template-columns:1fr;}
+    }
+  </style>
+</head>
+<body>
+  <div class="container" role="main">
+    <header>
+      <div class="logo">Z</div>
+      <div>
+        <h1>BETA CALCULATOR ZIELSKA GRZECHA</h1>
+        <p class="lead">Wprowadź liczbę nasion, kliknij <strong>Oblicz</strong> — otrzymasz koszt początkowy, przychód i dochód netto.</p>
+      </div>
+    </header>
+
+    <form id="calcForm" onsubmit="return false;" aria-label="Formularz kalkulatora">
+      <div>
+        <label for="seeds">Ilość nasion</label>
+        <input id="seeds" type="number" min="0" step="1" value="1" inputmode="numeric" aria-describedby="seedsHelp">
+        <div id="seedsHelp" style="color:var(--muted);font-size:12px;margin-top:8px">Użyj liczby całkowitej. Maksymalnie zalecane: 1000000.</div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:8px;align-items:stretch">
+        <button id="calcBtn" class="btn" type="button">Oblicz</button>
+        <button id="resetBtn" class="btn" type="button" style="background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);box-shadow:none">Wyczyść</button>
+      </div>
+    </form>
+
+    <section class="results" aria-live="polite" aria-atomic="true">
+      <div class="card">
+        <div class="label">Koszt początkowy</div>
+        <div id="initialCost" class="value">—</div>
+      </div>
+
+      <div class="card">
+        <div class="label">Przychód (łącznie)</div>
+        <div id="revenue" class="value">—</div>
+      </div>
+
+      <div class="card">
+        <div class="label">Dochód (zysk netto)</div>
+        <div id="profit" class="value">—</div>
+      </div>
+    </section>
+
+    <div class="foot">Założenia obliczeń: koszt donicy 20 PLN; koszt konewki 27 PLN (2 konewki = 54 PLN na nasiono); koszt nasiona 200 PLN; dochód netto z 1 nasiona = 664 PLN.</div>
+  </div>
+
+  <script>
+    // Stałe zgodnie z zasadami podanymi przez użytkownika
+    const COST_POT = 20;        // donica
+    const COST_WATER = 27;      // jedna konewka
+    const SEED_COST = 200;      // jedno nasiono
+    const NET_PER_SEED = 664;   // dochód netto po kosztach
+
+    // Obliczenia pomocnicze
+    function formatPLN(value){
+      // formatuj bez groszy, z separatorem spacji jak w PL
+      return new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN', maximumFractionDigits: 0 }).format(Math.round(value));
+    }
+
+    function calculateForSeeds(n){
+      // upewnij się, że n to liczba całkowita >= 0
+      n = Math.max(0, Math.floor(Number(n) || 0));
+
+      const initialPerSeed = SEED_COST + COST_POT + (2 * COST_WATER); // (200 + 20 + 54) = 274
+      const initialCost = initialPerSeed * n;
+
+      const profit = NET_PER_SEED * n; // dochód netto z X nasion
+      const revenue = profit + initialCost; // przychód = dochód netto + koszty
+
+      return { n, initialPerSeed, initialCost, profit, revenue };
+    }
+
+    // DOM
+    const seedsInput = document.getElementById('seeds');
+    const calcBtn = document.getElementById('calcBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const initialCostEl = document.getElementById('initialCost');
+    const revenueEl = document.getElementById('revenue');
+    const profitEl = document.getElementById('profit');
+
+    function renderResults(obj){
+      initialCostEl.textContent = formatPLN(obj.initialCost);
+      revenueEl.textContent = formatPLN(obj.revenue);
+      profitEl.textContent = formatPLN(obj.profit);
+    }
+
+    calcBtn.addEventListener('click', ()=>{
+      const seeds = seedsInput.value;
+      const res = calculateForSeeds(seeds);
+      renderResults(res);
+    });
+
+    resetBtn.addEventListener('click', ()=>{
+      seedsInput.value = 1;
+      initialCostEl.textContent = '—';
+      revenueEl.textContent = '—';
+      profitEl.textContent = '—';
+    });
+
+    // oblicz domyślnie dla 1 nasiona
+    document.addEventListener('DOMContentLoaded', ()=>{
+      const res = calculateForSeeds(seedsInput.value);
+      renderResults(res);
+    });
+  </script>
+</body>
+</html>
